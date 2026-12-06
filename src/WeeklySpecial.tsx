@@ -570,6 +570,13 @@ export default function WeeklySpecial({ groupId, groupName, autoApplyAllLeagues,
                 ) : (
                   <div className="match-row-v2 match-row-footer">
                     <span className="match-cancelled">Pronostics clôturés — résultat à venir</span>
+                    {/* on garde sous les yeux ce qu'on a choisi */}
+                    <span className="match-my-pred">
+                      {pred
+                        ? <>Ton pronostic : {pred.pred_team === 'domicile' ? m.home_team : pred.pred_team === 'exterieur' ? m.away_team : TEAM_LABELS[pred.pred_team]}
+                          {pred.pred_team !== 'aucun_but' && pred.pred_minute != null ? ` — ${minuteLabel(pred.pred_minute)}e minute` : ''}</>
+                        : "Tu n'as pas pronostiqué ce match."}
+                    </span>
                   </div>
                 )}
               </li>
