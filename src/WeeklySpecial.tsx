@@ -521,7 +521,7 @@ export default function WeeklySpecial({ groupId, groupName, autoApplyAllLeagues,
                                 avatarEmoji={r.avatar_emoji}
                                 size={28}
                               />
-                              {r.pseudo} — {TEAM_LABELS[r.pred_team]}
+                              {r.pseudo}{r.profile_id === user?.id ? ' (toi)' : ''} — {r.pred_team === 'domicile' ? m.home_team : r.pred_team === 'exterieur' ? m.away_team : TEAM_LABELS[r.pred_team]}
                               {r.pred_team !== 'aucun_but' && r.pred_minute != null ? ` (${minuteLabel(r.pred_minute)}e minute)` : ''}
                             </li>
                           ))
@@ -577,6 +577,34 @@ export default function WeeklySpecial({ groupId, groupName, autoApplyAllLeagues,
                           {pred.pred_team !== 'aucun_but' && pred.pred_minute != null ? ` — ${minuteLabel(pred.pred_minute)}e minute` : ''}</>
                         : "Tu n'as pas pronostiqué ce match."}
                     </span>
+                    {/* match commencé : on peut déjà voir les choix de tout le groupe */}
+                    <button
+                      className="groups-action-btn groups-action-btn-secondary bet-reveal-btn"
+                      disabled={revealLoading === m.id}
+                      onClick={() => toggleReveal(m.id)}
+                    >
+                      {revealLoading === m.id ? '...' : reveals[m.id] ? 'Masquer les pronostics' : 'Voir les pronostics des autres'}
+                    </button>
+                    {reveals[m.id] && (
+                      <ul className="bet-reveal-list">
+                        {revealList.length === 0 ? (
+                          <li className="groups-empty">Personne n'a pronostiqué ce match.</li>
+                        ) : (
+                          revealList.map((r) => (
+                            <li className="bet-reveal-row" key={r.profile_id}>
+                              <Avatar
+                                pseudo={r.pseudo}
+                                avatarUrl={r.avatar_url}
+                                avatarEmoji={r.avatar_emoji}
+                                size={28}
+                              />
+                              {r.pseudo}{r.profile_id === user?.id ? ' (toi)' : ''} — {r.pred_team === 'domicile' ? m.home_team : r.pred_team === 'exterieur' ? m.away_team : TEAM_LABELS[r.pred_team]}
+                              {r.pred_team !== 'aucun_but' && r.pred_minute != null ? ` (${minuteLabel(r.pred_minute)}e minute)` : ''}
+                            </li>
+                          ))
+                        )}
+                      </ul>
+                    )}
                   </div>
                 )}
               </li>
