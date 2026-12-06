@@ -89,7 +89,7 @@ function minuteLabel(minute: number): string {
 // choisie au serveur, comparée telle quelle à la vraie minute du but (voir
 // weekly_special_score côté serveur / scoreForPrediction ci-dessous), sans
 // plus passer par un milieu de plage approximatif.
-function MinuteSlider({ value, onCommit }: { value: number; onCommit: (minute: number) => void }) {
+function MinuteSlider({ value, onCommit, locked = false }: { value: number; onCommit: (minute: number) => void; locked?: boolean }) {
   const trackRef = useRef<HTMLDivElement>(null)
   const [dragValue, setDragValue] = useState(value)
   const [dragging, setDragging] = useState(false)
@@ -107,6 +107,7 @@ function MinuteSlider({ value, onCommit }: { value: number; onCommit: (minute: n
   }
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (locked) return // match commencé : on montre le choix, sans pouvoir le changer
     e.currentTarget.setPointerCapture(e.pointerId)
     setDragging(true)
     setDragValue(minuteFromClientX(e.clientX))
@@ -124,7 +125,7 @@ function MinuteSlider({ value, onCommit }: { value: number; onCommit: (minute: n
   const pct = (dragValue / MAX_MINUTE) * 100
 
   return (
-    <div className="minute-slider">
+    <div className={'minute-slider' + (locked ? ' minute-slider-locked' : '')}>
       <div
         className="minute-slider-track"
         ref={trackRef}
@@ -569,14 +570,32 @@ export default function WeeklySpecial({ groupId, groupName, autoApplyAllLeagues,
                   </div>
                 ) : (
                   <div className="match-row-v2 match-row-footer">
-                    <span className="match-cancelled">Pronostics clôturés — résultat à venir</span>
-                    {/* on garde sous les yeux ce qu'on a choisi */}
-                    <span className="match-my-pred">
-                      {pred
-                        ? <>Ton pronostic : {pred.pred_team === 'domicile' ? m.home_team : pred.pred_team === 'exterieur' ? m.away_team : TEAM_LABELS[pred.pred_team]}
-                          {pred.pred_team !== 'aucun_but' && pred.pred_minute != null ? ` — ${minuteLabel(pred.pred_minute)}e minute` : ''}</>
-                        : "Tu n'as pas pronostiqué ce match."}
-                    </span>
+                    <span className="match-cancelled">🔒 Match commencé — pronostics clôturés, résultat à venir</span>
+                    {/* ton choix, affiché comme avant le match mais verrouillé */}
+                    {pred ? (
+                      <div className="weekly-special-picker weekly-special-locked">
+                        <div className="weekly-special-teams">
+                          {(['domicile', 'exterieur', 'aucun_but'] as const).map((team) => (
+                            <button
+                              key={team}
+                              type="button"
+                              disabled
+                              className={'weekly-special-team-btn' + (pred.pred_team === team ? ' weekly-special-team-btn-active' : '')}
+                            >
+                              {TEAM_LABELS[team]}
+                            </button>
+                          ))}
+                        </div>
+                        {pred.pred_team !== 'aucun_but' && pred.pred_minute != null && (
+                          <div className="weekly-special-minute">
+                            <label>Minute du 1er but :</label>
+                            <MinuteSlider value={pred.pred_minute} onCommit={() => {}} locked />
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="match-my-pred">Tu n'as pas pronostiqué ce match.</span>
+                    )}
                     {/* match commencé : on peut déjà voir les choix de tout le groupe */}
                     <button
                       className="groups-action-btn groups-action-btn-secondary bet-reveal-btn"

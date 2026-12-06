@@ -4127,3 +4127,8 @@ textarea,
 }
 .live-float .wizz-alert-banner .juggle-wizz-btn { padding: 6px 10px; font-size: 13px; }
 @keyframes live-float-in { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* But en or : match commencé, choix affiché mais verrouillé */
+.weekly-special-locked .weekly-special-team-btn:disabled { cursor: default; opacity: 1; }
+.weekly-special-locked .weekly-special-team-btn:not(.weekly-special-team-btn-active) { opacity: .5; }
+.minute-slider-locked .minute-slider-track { cursor: default; }
