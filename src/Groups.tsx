@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent, MouseEvent } from 'react'
 import { supabase } from './supabaseClient'
+import Avatar from './Avatar'
 import { useAuth } from './AuthContext'
 import Rules from './Rules'
 import { shareInvite } from './invite'
@@ -98,6 +99,12 @@ function periodKeyForGroup(periodType: string, periodCustomDays: number | null) 
   return match ? match.key : PERIOD_OPTIONS[0].key
 }
 
+interface GroupMember { profile_id: string; role: string; pseudo: string; avatar_url: string | null; avatar_emoji: string | null }
+type RawMember = {
+  profile_id: string; role: string
+  profiles: { pseudo: string; avatar_url: string | null; avatar_emoji: string | null } | { pseudo: string; avatar_url: string | null; avatar_emoji: string | null }[] | null
+}
+
 export default function Groups({ onSelectGroup }: Props) {
   const { user } = useAuth()
   const [memberships, setMemberships] = useState<Membership[]>([])
@@ -126,6 +133,46 @@ export default function Groups({ onSelectGroup }: Props) {
 
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
+
+  // créateur : liste des participants, avec « Retirer »
+  const [membersGroupId, setMembersGroupId] = useState<string | null>(null)
+  const [members, setMembers] = useState<GroupMember[]>([])
+  const [removeConfirmId, setRemoveConfirmId] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  // tout membre : quitter la ligue
+  const [leaveConfirmId, setLeaveConfirmId] = useState<string | null>(null)
+
+  const openMembers = async (groupId: string) => {
+    if (membersGroupId === groupId) { setMembersGroupId(null); return }
+    setMembersGroupId(groupId); setMembers([]); setRemoveConfirmId(null)
+    const { data, error: err } = await supabase.from('group_members')
+      .select('profile_id, role, joined_at, profiles(pseudo, avatar_url, avatar_emoji)')
+      .eq('group_id', groupId).order('joined_at', { ascending: true })
+    if (err) { setError(err.message); return }
+    setMembers(((data ?? []) as unknown as RawMember[]).map((r) => {
+      const p = Array.isArray(r.profiles) ? r.profiles[0] : r.profiles
+      return { profile_id: r.profile_id, role: r.role, pseudo: p?.pseudo ?? '???', avatar_url: p?.avatar_url ?? null, avatar_emoji: p?.avatar_emoji ?? null }
+    }))
+  }
+
+  const removeMember = async (groupId: string, profileId: string) => {
+    setBusy(true); setError(null)
+    const { error: err } = await supabase.rpc('remove_group_member', { p_group_id: groupId, p_profile_id: profileId })
+    setBusy(false)
+    if (err) { setError(err.message); return }
+    setRemoveConfirmId(null)
+    setMembers((ms) => ms.filter((x) => x.profile_id !== profileId))
+    setMemberCounts((c) => ({ ...c, [groupId]: Math.max(0, (c[groupId] ?? 1) - 1) }))
+  }
+
+  const leaveGroup = async (groupId: string) => {
+    setBusy(true); setError(null)
+    const { error: err } = await supabase.rpc('leave_group', { p_group_id: groupId })
+    setBusy(false)
+    if (err) { setError(err.message); return }
+    setLeaveConfirmId(null)
+    await fetchGroups()
+  }
 
   const fetchGroups = async () => {
     if (!user) return
@@ -470,6 +517,13 @@ export default function Groups({ onSelectGroup }: Props) {
                       <button
                         type="button"
                         className="groups-card-action-btn"
+                        onClick={() => openMembers(m.groups.id)}
+                      >
+                        👥 Gérer les membres
+                      </button>
+                      <button
+                        type="button"
+                        className="groups-card-action-btn"
                         onClick={() => openPeriodEditor(m.groups)}
                       >
                         ⚙️ Modifier la durée
@@ -542,6 +596,50 @@ export default function Groups({ onSelectGroup }: Props) {
                       </div>
                     </div>
                   )}
+                  {membersGroupId === m.groups.id && (
+                    <div className="groups-members" onClick={(e) => e.stopPropagation()}>
+                      <div className="groups-card-period-label">Participants ({members.length})</div>
+                      {members.length === 0 ? <p className="groups-members-empty">Chargement…</p> : (
+                        <ul className="groups-members-list">
+                          {members.map((mb) => (
+                            <li key={mb.profile_id}>
+                              <Avatar pseudo={mb.pseudo} avatarUrl={mb.avatar_url} avatarEmoji={mb.avatar_emoji} size={28} />
+                              <span className="groups-members-name">{mb.pseudo}{mb.role === 'owner' ? ' 👑' : ''}</span>
+                              {mb.profile_id === user?.id ? (
+                                <span className="groups-members-me">toi</span>
+                              ) : removeConfirmId === mb.profile_id ? (
+                                <span className="groups-members-confirm">
+                                  <button type="button" className="groups-card-action-btn groups-card-action-danger" disabled={busy}
+                                    onClick={() => removeMember(m.groups.id, mb.profile_id)}>{busy ? '...' : 'Oui, retirer'}</button>
+                                  <button type="button" className="groups-card-action-btn" onClick={() => setRemoveConfirmId(null)}>Non</button>
+                                </span>
+                              ) : (
+                                <button type="button" className="groups-card-action-btn groups-members-remove" onClick={() => setRemoveConfirmId(mb.profile_id)}>Retirer</button>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <p className="groups-members-hint">Un participant retiré quitte la ligue et le classement, et il est prévenu par une notification.</p>
+                    </div>
+                  )}
+                  {/* tout le monde peut quitter la ligue */}
+                  <div className="groups-card-leave" onClick={(e) => e.stopPropagation()}>
+                    {leaveConfirmId === m.groups.id ? (
+                      <>
+                        <span className="groups-delete-confirm-text">
+                          {m.role === 'owner'
+                            ? 'Quitter la ligue ? Elle sera confiée au plus ancien membre.'
+                            : 'Quitter définitivement cette ligue ? Tu disparais du classement.'}
+                        </span>
+                        <button type="button" className="groups-card-action-btn groups-card-action-danger" disabled={busy}
+                          onClick={() => leaveGroup(m.groups.id)}>{busy ? '...' : 'Oui, quitter'}</button>
+                        <button type="button" className="groups-card-action-btn" onClick={() => setLeaveConfirmId(null)}>Annuler</button>
+                      </>
+                    ) : (
+                      <button type="button" className="groups-card-leave-btn" onClick={() => setLeaveConfirmId(m.groups.id)}>🚪 Quitter la ligue</button>
+                    )}
+                  </div>
                   <p className="groups-card-tagline">« {taglineForGroup(m.groups.id)} »</p>
                 </div>
               </li>
