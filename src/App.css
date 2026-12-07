@@ -4132,3 +4132,7 @@ textarea,
 .weekly-special-locked .weekly-special-team-btn:disabled { cursor: default; opacity: 1; }
 .weekly-special-locked .weekly-special-team-btn:not(.weekly-special-team-btn-active) { opacity: .5; }
 .minute-slider-locked .minute-slider-track { cursor: default; }
+
+/* Événement Total de buts : total proposé d'après les pronos */
+.app-event-from-pronos { margin: 8px 0 0; font-size: 13px; line-height: 1.4; }
+.app-event-use-btn { margin-left: 4px; padding: 3px 8px; border-radius: 6px; border: 1.5px solid #D4A22C; background: transparent; color: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }

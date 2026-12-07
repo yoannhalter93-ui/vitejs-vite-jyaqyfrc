@@ -6,6 +6,7 @@
 
 import { useEffect, useState } from 'react'
 import { supabase } from './supabaseClient'
+import { useAuth } from './AuthContext'
 import LoadingSkeleton from './LoadingSkeleton'
 import TeamBadge from './TeamBadge'
 import { APP_EVENT_INFO, eventKickoffLabel, shortTeam, type AppEventKind } from './events'
@@ -48,6 +49,9 @@ export default function AppEventScreen({ eventId, groupId, onBack, onGoToPronos 
   const [guess, setGuess] = useState('')
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const { user } = useAuth()
+  // total des buts de mes pronos sur les matchs de la journée (proposé par défaut)
+  const [fromPronos, setFromPronos] = useState<{ total: number; count: number } | null>(null)
 
   const load = async () => {
     const { data, error: err } = await supabase.rpc('get_event_view', { p_event_id: eventId, p_group_id: groupId })
@@ -55,6 +59,24 @@ export default function AppEventScreen({ eventId, groupId, onBack, onGoToPronos 
     const v = data as EventView
     setView(v)
     if (v.my_prediction != null) setGuess(String(v.my_prediction))
+    if (v.kind === 'total_buts' && user) {
+      const { data: ms } = await supabase.from('matches').select('id')
+        .eq('group_id', groupId).eq('matchday', v.matchday)
+        .gte('kickoff_at', v.first_kickoff).lte('kickoff_at', v.last_kickoff)
+      const ids = (ms ?? []).map((m: { id: string }) => m.id)
+      if (ids.length > 0) {
+        const { data: ps } = await supabase.from('match_predictions').select('pred_home_score, pred_away_score')
+          .eq('profile_id', user.id).in('match_id', ids)
+        const rows = (ps ?? []) as { pred_home_score: number | null; pred_away_score: number | null }[]
+        const done = rows.filter((p) => p.pred_home_score != null && p.pred_away_score != null)
+        if (done.length > 0) {
+          const total = done.reduce((t, p) => t + (p.pred_home_score ?? 0) + (p.pred_away_score ?? 0), 0)
+          setFromPronos({ total, count: done.length })
+          // pas encore de prono « total de buts » : on propose ce total
+          if (v.my_prediction == null) setGuess((g) => (g === '' ? String(total) : g))
+        }
+      }
+    }
   }
 
   useEffect(() => { load() }, [eventId, groupId])
@@ -132,6 +154,16 @@ export default function AppEventScreen({ eventId, groupId, onBack, onGoToPronos 
             <p className="app-event-live">
               ⚽ <b>{view.goals}</b> but{view.goals > 1 ? 's' : ''} marqué{view.goals > 1 ? 's' : ''} ({played}/{view.fixtures.length} matchs joués)
               {view.my_prediction != null && ` · ton prono : ${view.my_prediction}`}
+            </p>
+          )}
+          {!view.started && fromPronos && (
+            <p className="app-event-from-pronos">
+              💡 D'après tes pronos ({fromPronos.count}/{view.fixtures.length} match{view.fixtures.length > 1 ? 's' : ''}) : <b>{fromPronos.total} but{fromPronos.total > 1 ? 's' : ''}</b> au total
+              {view.my_prediction == null
+                ? ' — proposé ci-dessus, modifie-le si tu veux puis valide.'
+                : view.my_prediction !== fromPronos.total && (
+                  <> <button type="button" className="app-event-use-btn" onClick={() => { setGuess(String(fromPronos.total)); setSaved(false) }}>Utiliser {fromPronos.total}</button></>
+                )}
             </p>
           )}
           {saved && <p className="app-event-saved">✓ Enregistré (modifiable jusqu'au 1er coup d'envoi)</p>}
