@@ -64,7 +64,7 @@ interface Props {
   onExit: () => void
 }
 
-const TEAM_LABELS: Record<'domicile' | 'exterieur' | 'aucun_but', string> = {
+export const TEAM_LABELS: Record<'domicile' | 'exterieur' | 'aucun_but', string> = {
   domicile: 'Domicile',
   exterieur: 'Extérieur',
   aucun_but: 'Aucun but (0-0)',
@@ -78,7 +78,7 @@ const MAX_MINUTE = 95
 // Au-delà de la 90e minute, affiché "90+" plutôt que la valeur exacte de la
 // barre — même convention que les commentateurs ("but à la 90+3e minute"),
 // plus lisible qu'un nombre brut type "93".
-function minuteLabel(minute: number): string {
+export function minuteLabel(minute: number): string {
   return minute >= 90 ? '90+' : String(minute)
 }
 
@@ -157,7 +157,7 @@ function MinuteSlider({ value, onCommit, locked = false }: { value: number; onCo
 // côté client juste pour l'affichage individuel du pronostic — le vrai crédit
 // de points au classement ne se fait qu'une fois par semaine, pour le
 // meilleur total du groupe (voir resolve_weekly_special_week côté serveur).
-function scoreForPrediction(
+export function scoreForPrediction(
   predTeam: 'domicile' | 'exterieur' | 'aucun_but' | undefined,
   predMinute: number | null | undefined,
   realTeam: 'domicile' | 'exterieur' | 'aucun_but' | null,

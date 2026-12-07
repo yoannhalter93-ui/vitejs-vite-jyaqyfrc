@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabaseClient'
 import Avatar from './Avatar'
 import { useAuth } from './AuthContext'
+import RecapEvents from './RecapEvents'
 
 export interface WeekRecap {
   week_start: string
@@ -242,7 +243,9 @@ export default function Recap({ groupId, groupName, onBack, onOpenRanking }: Pro
             )}
           </div>
 
-          {mg && (
+          <RecapEvents groupId={groupId} weekStart={recap.week_start} userId={user?.id} />
+
+          {mg && mg.game !== 'jeu-semaine' && (
             <div className="stats-card">
               <h3 className="stats-card-title">{GAME_LABEL[mg.game] ?? 'Mini-jeu'} · mini-jeu</h3>
               {mg.game === 'jeu-semaine' ? (

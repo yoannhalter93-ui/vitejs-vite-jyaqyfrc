@@ -454,7 +454,7 @@ export default function Home({ groupId, groupName, onNavigate, onOpenEvent }: Pr
         )
       })()}
 
-      {appEvents.length > 0 && <div className="dash-events">{appEvents.map((ev) => {
+      {appEvents.some((ev) => !ev.resolved) && <div className="dash-events">{appEvents.filter((ev) => !ev.resolved).map((ev) => {
         const info = APP_EVENT_INFO[ev.kind]
         const started = new Date(ev.first_kickoff).getTime() <= Date.now()
         const sub = ev.resolved

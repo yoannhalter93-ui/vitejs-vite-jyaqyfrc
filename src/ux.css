@@ -1528,3 +1528,17 @@ details.rules-section > :last-child {
 .fk2-rules-box .fk2-card-title { color: #7d1a1e; text-align: center; }
 .fk2-rules-box p { margin: 0 0 8px; }
 .fk2-board-toggle { margin-top: 10px; }
+
+/* Récap : événements terminés */
+.recap-ev { padding: 10px 0; border-top: 1px solid rgba(27,27,31,.1); }
+.recap-ev:first-of-type { border-top: none; padding-top: 2px; }
+.recap-ev-title { margin: 0 0 6px; font-weight: 700; }
+.recap-ev-matches { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.recap-ev-matches li { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.recap-ev-match { font-weight: 700; }
+.recap-ev-mine { opacity: .85; }
+.recap-ev-top { list-style: none; margin: 10px 0 0; padding: 8px 10px; border-radius: 8px; background: #E8E0CC; color: #1B1B1F; }
+.recap-ev-top li { display: flex; justify-content: space-between; font-size: 13px; padding: 2px 0; }
+.recap-ev-top li.is-me { font-weight: 700; }
+.recap-ev-line { margin: 0 0 4px; font-size: 13px; }
+.recap-ev-foot { margin: 6px 0 0; font-size: 12px; opacity: .7; }

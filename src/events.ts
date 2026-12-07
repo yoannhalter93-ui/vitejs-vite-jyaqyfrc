@@ -20,7 +20,6 @@ export interface CurrentEvent {
   todo: number
 }
 
-const SHOW_AFTER_MS = 2 * 86400000
 
 export function useCurrentEvent(groupId: string | null | undefined, userId: string | null | undefined) {
   const [event, setEvent] = useState<CurrentEvent | null>(null)
@@ -46,8 +45,8 @@ export function useCurrentEvent(groupId: string | null | undefined, userId: stri
         .order('match_number', { ascending: true })
       if (cancelled) return
       const matches = (rows ?? []) as EventMatch[]
-      const lastKickoff = Math.max(...matches.map((m) => new Date(m.kickoff_at).getTime()))
-      const active = matches.some((m) => !m.resolved) || Date.now() - lastKickoff < SHOW_AFTER_MS
+      // terminé (tous les résultats connus) : il quitte l'accueil, ses résultats sont dans le récap
+      const active = matches.some((m) => !m.resolved)
       if (!matches.length || !active) { setEvent(null); return }
 
       const open = matches.filter((m) => new Date(m.kickoff_at).getTime() > Date.now())
