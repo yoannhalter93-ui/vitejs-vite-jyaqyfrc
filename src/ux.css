@@ -488,6 +488,13 @@ span.dash-v2-match-footer {
 }
 .dash-v2-action-recap .dash-v2-action-sub { opacity: 0.85; }
 .dash-v2-action-recap .dash-v3-action-arrow { background: rgba(27, 27, 31, 0.12) !important; }
+.dash-v2-actions .dash-v2-action.dash-v2-action-team {
+  background: #F4EFE2 !important;
+  border-color: rgba(27, 27, 31, 0.1) !important;
+  color: #1B1B1F !important;
+}
+.dash-v2-action-team .dash-v2-action-sub { opacity: 0.75; }
+.dash-v2-action-team .dash-v3-action-arrow { background: rgba(27, 27, 31, 0.08) !important; }
 
 /* ===== Écran Récap de la semaine ===== */
 .recap-podium,

@@ -30,7 +30,7 @@ interface Props {
   groupId: string
   groupName: string
   onOpenEvent: (eventId: string) => void
-  onNavigate: (screen: 'pronostics' | 'classement' | 'penalty' | 'quiz' | 'jonglages' | 'recap' | 'evenement') => void
+  onNavigate: (screen: 'pronostics' | 'classement' | 'penalty' | 'quiz' | 'jonglages' | 'recap' | 'evenement' | 'roulette') => void
 }
 
 const LIGUE1_2627_STARTS: Array<[string, number]> = [
@@ -503,7 +503,13 @@ export default function Home({ groupId, groupName, onNavigate, onOpenEvent }: Pr
             <DuelSub lines={duelSubtitle(weekDuels?.quiz, 'Duel de culture générale')} />
             <span className="dash-v3-action-arrow">›</span>
           </button>
-          {/* 4e case, qui dépasse du bord droit : la rangée se fait défiler */}
+          <button className="dash-v2-action dash-v2-action-team" onClick={() => onNavigate('roulette')}>
+            <span className="dash-v2-action-icon" aria-hidden="true">🎡</span>
+            <span className="dash-v2-action-title">Mon équipe</span>
+            <span className="dash-v2-action-sub">Ton équipe tirée au sort</span>
+            <span className="dash-v3-action-arrow">›</span>
+          </button>
+          {/* cases suivantes : elles dépassent du bord droit, la rangée se fait défiler */}
           <button className="dash-v2-action dash-v2-action-recap" onClick={() => onNavigate('recap')}>
             <span className="dash-v2-action-icon" aria-hidden="true">📊</span>
             <span className="dash-v2-action-title">Récap semaine</span>

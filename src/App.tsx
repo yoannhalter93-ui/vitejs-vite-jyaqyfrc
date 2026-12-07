@@ -131,7 +131,6 @@ const BOTTOM_TABS: { key: Screen; label: string; icon: string }[] = [
 // icône/libellé/sous-titre sont recalculés à l'affichage plutôt que fixés
 // ici, pour refléter le jeu réellement actif cette semaine.
 const JEUX_HUB: { key: Screen; label: string; icon: string; sub: string; color: 'cream' | 'red' | 'green' | 'gold' }[] = [
-  { key: 'roulette', label: 'Mon équipe', icon: '🎡', sub: 'Ton équipe tirée au sort', color: 'cream' },
   { key: 'penalty', label: 'Duel penalty', icon: '🥅', sub: 'Défie un membre du groupe', color: 'red' },
   { key: 'quiz', label: 'Quiz', icon: '🧠', sub: 'Duel de culture générale', color: 'green' },
   { key: 'jonglages', label: 'Mini-jeu', icon: '🤹', sub: 'Le défi de la semaine', color: 'gold' },
@@ -172,7 +171,8 @@ const MINIGAME_TILES: {
 function bottomTabFor(screen: Screen): Screen {
   if (screen === 'pronostics' || screen === 'recap' || screen === 'evenement' || screen === 'evenement-journee') return 'accueil'
   if (screen === 'regarder') return 'jeux'
-  if (screen === 'roulette' || screen === 'penalty' || screen === 'quiz' || screen === 'jonglages') return 'jeux'
+  if (screen === 'penalty' || screen === 'quiz' || screen === 'jonglages') return 'jeux'
+  if (screen === 'roulette') return 'accueil'
   if (screen === 'parametres' || screen === 'historique-pronos' || screen === 'stats' || screen === 'aide' || screen === 'admin-events' || screen === 'regles' || screen === 'test-toro') return 'profil'
   return screen
 }
@@ -2048,8 +2048,12 @@ function App() {
           </div>
             </div>
             )}
-            {(screen === 'roulette' || screen === 'penalty' || screen === 'quiz' || screen === 'jonglages') && !isActionMinigame && (
+            {(screen === 'penalty' || screen === 'quiz' || screen === 'jonglages') && !isActionMinigame && (
               <button className="jeux-back-btn" onClick={() => setScreen('jeux')}>← Jeux</button>
+            )}
+            {/* Mon équipe s'ouvre depuis l'accueil (plus dans l'onglet Jeux) */}
+            {screen === 'roulette' && (
+              <button className="jeux-back-btn" onClick={() => setScreen('accueil')}>← Accueil</button>
             )}
             {screen === 'accueil' && groupEnded && (
               <ChampionshipEnd
