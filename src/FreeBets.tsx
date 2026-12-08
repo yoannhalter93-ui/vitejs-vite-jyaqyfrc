@@ -9,15 +9,28 @@ import LoadingSkeleton from './LoadingSkeleton'
 // côté base) : le camp majoritaire rapporte 1 point, le camp minoritaire
 // jusqu'à 5 selon à quel point il est minoritaire. Tant qu'il n'y a aucun
 // vote, la cote n'est pas encore calculable.
-function computeLiveOdds(ouiCount: number, nonCount: number): { oui: number; non: number } | null {
-  const total = ouiCount + nonCount
+// Valable pour 2 choix (oui/non) comme pour 3 (dom/nul/ext) : cote d'un
+// choix = 1 + (1 - sa part des votes) x 4, et 1 point pour le seul choix
+// majoritaire.
+function computeLiveOdds(sides: string[], counts: Record<string, number>): Record<string, number> | null {
+  const total = sides.reduce((t, sd) => t + (counts[sd] ?? 0), 0)
   if (total === 0) return null
-  let oddsOui = Math.round(1 + ((100 - (ouiCount / total) * 100) / 100) * 4)
-  let oddsNon = Math.round(1 + ((ouiCount / total) * 100 / 100) * 4)
-  if (ouiCount > nonCount) oddsOui = 1
-  else if (nonCount > ouiCount) oddsNon = 1
-  return { oui: Math.max(1, oddsOui), non: Math.max(1, oddsNon) }
+  const max = Math.max(...sides.map((sd) => counts[sd] ?? 0))
+  const nMax = sides.filter((sd) => (counts[sd] ?? 0) === max).length
+  const out: Record<string, number> = {}
+  for (const sd of sides) {
+    const c = counts[sd] ?? 0
+    out[sd] = c === max && nMax === 1 ? 1 : Math.max(1, Math.round(1 + (1 - c / total) * 4))
+  }
+  return out
 }
+
+type BetType = 'oui_non' | '1n2'
+const SIDES: Record<BetType, string[]> = { oui_non: ['oui', 'non'], '1n2': ['dom', 'nul', 'ext'] }
+const DEFAULT_LABELS: Record<string, string> = { oui: 'Oui', non: 'Non', dom: 'Domicile', nul: 'Nul', ext: 'Extérieur' }
+const sidesOf = (b: { bet_type?: string | null }) => SIDES[(b.bet_type === '1n2' ? '1n2' : 'oui_non') as BetType]
+const sideLabel = (b: { side_labels?: Record<string, string> | null }, side: string) =>
+  b.side_labels?.[side] || DEFAULT_LABELS[side] || side
 
 // Petite animation de comptage : à chaque changement de valeur (quelqu'un
 // vote, la cote bouge), le chiffre défile jusqu'à la nouvelle valeur au lieu
@@ -57,6 +70,8 @@ interface Bet {
   validator_id: string | null
   actual_result: string | null
   author_id: string | null
+  bet_type: BetType | null
+  side_labels: Record<string, string> | null
 }
 
 interface Reveal {
@@ -108,7 +123,7 @@ export default function FreeBets({ groupId, groupName, onBonusUsed, onVoteOrCrea
   const [pseudos, setPseudos] = useState<Record<string, string>>({})
   const [myVotes, setMyVotes] = useState<Record<string, string>>({})
   const [myBoosts, setMyBoosts] = useState<Record<string, boolean>>({})
-  const [voteCounts, setVoteCounts] = useState<Record<string, { oui: number; non: number }>>({})
+  const [voteCounts, setVoteCounts] = useState<Record<string, Record<string, number>>>({})
   // qui a voté (sans dire quoi) sur les paris encore ouverts, pour montrer
   // la participation sans influencer les votes en cours — le détail
   // oui/non par personne reste réservé aux paris verrouillés (voir reveal)
@@ -119,11 +134,14 @@ export default function FreeBets({ groupId, groupName, onBonusUsed, onVoteOrCrea
   // Oui/Non avait bien été pris en compte, ni combien de confirmations
   // manquaient encore, donc ça semblait ne "rien faire"
   const [myConfirmations, setMyConfirmations] = useState<Record<string, string>>({})
-  const [confirmCounts, setConfirmCounts] = useState<Record<string, { oui: number; non: number }>>({})
+  const [confirmCounts, setConfirmCounts] = useState<Record<string, Record<string, number>>>({})
   const [groupSize, setGroupSize] = useState(0)
   const [showCreate, setShowCreate] = useState(false)
   const [text, setText] = useState('')
   const [deadline, setDeadline] = useState('')
+  // 2 choix (Oui / Non) ou 3 choix (noms modifiables)
+  const [newType, setNewType] = useState<BetType>('oui_non')
+  const [newLabels, setNewLabels] = useState<Record<string, string>>({ dom: 'Domicile', nul: 'Nul', ext: 'Extérieur' })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -172,7 +190,7 @@ export default function FreeBets({ groupId, groupName, onBonusUsed, onVoteOrCrea
     }
 
     const { data: b, error: bErr } = await supabase
-      .from('free_bets').select('id, text, deadline, status, validation_mode, validator_id, actual_result, author_id')
+      .from('free_bets').select('id, text, deadline, status, validation_mode, validator_id, actual_result, author_id, bet_type, side_labels')
       .eq('group_id', groupId).order('created_at', { ascending: false })
     if (bErr) {
       setError(bErr.message)
@@ -187,9 +205,9 @@ export default function FreeBets({ groupId, groupName, onBonusUsed, onVoteOrCrea
       // disponible même sur un pari encore ouvert, sans jamais exposer qui
       // a voté quoi tant qu'il n'est pas verrouillé
       const { data: counts } = await supabase.rpc('get_free_bet_vote_counts', { p_group_id: groupId })
-      const countsMap: Record<string, { oui: number; non: number }> = {}
+      const countsMap: Record<string, Record<string, number>> = {}
       for (const c of (counts ?? []) as any[]) {
-        countsMap[c.bet_id] = { oui: c.oui_count, non: c.non_count }
+        countsMap[c.bet_id] = { oui: c.oui_count ?? 0, non: c.non_count ?? 0, dom: c.dom_count ?? 0, nul: c.nul_count ?? 0, ext: c.ext_count ?? 0 }
       }
       setVoteCounts(countsMap)
 
@@ -218,12 +236,11 @@ export default function FreeBets({ groupId, groupName, onBonusUsed, onVoteOrCrea
       // groupe, sert à afficher "tu as confirmé : ..." et le décompte en
       // mode majorité au lieu de laisser les boutons Oui/Non sans retour
       const { data: allResolutions } = await supabase.from('free_bet_resolutions').select('bet_id, profile_id, confirmed_side').in('bet_id', ids)
-      const confirmCountsMap: Record<string, { oui: number; non: number }> = {}
+      const confirmCountsMap: Record<string, Record<string, number>> = {}
       const myConfirmMap: Record<string, string> = {}
       for (const r of allResolutions ?? []) {
-        const c = confirmCountsMap[r.bet_id] ?? { oui: 0, non: 0 }
-        if (r.confirmed_side === 'oui') c.oui++
-        else if (r.confirmed_side === 'non') c.non++
+        const c = confirmCountsMap[r.bet_id] ?? {}
+        c[r.confirmed_side] = (c[r.confirmed_side] ?? 0) + 1
         confirmCountsMap[r.bet_id] = c
         if (r.profile_id === user.id) myConfirmMap[r.bet_id] = r.confirmed_side
       }
@@ -275,6 +292,7 @@ export default function FreeBets({ groupId, groupName, onBonusUsed, onVoteOrCrea
         group_id: gid, author_id: user.id, text: text.trim(),
         deadline: new Date(deadline).toISOString(), validation_mode: 'confiance', validator_id: user.id,
         status: 'open', period_id: periodByGroup[gid],
+        bet_type: newType, side_labels: newType === '1n2' ? newLabels : null,
       }))
 
     if (rows.length === 0) {
@@ -286,6 +304,8 @@ export default function FreeBets({ groupId, groupName, onBonusUsed, onVoteOrCrea
     if (err) setError(err.message)
     setText('')
     setDeadline('')
+    setNewType('oui_non')
+    setNewLabels({ dom: 'Domicile', nul: 'Nul', ext: 'Extérieur' })
     setShowCreate(false)
     await load()
     onVoteOrCreate?.()
@@ -312,7 +332,7 @@ export default function FreeBets({ groupId, groupName, onBonusUsed, onVoteOrCrea
     onBonusUsed?.()
   }
 
-  const confirmResult = async (betId: string, side: string) => {
+  const confirmResult = async (betId: string, side: string, label: string) => {
     // déjà confirmé par moi (ex: double-clic, ou re-render entre deux
     // clics) : on ne retente pas l'insert, qui échouerait silencieusement
     // sur la contrainte (bet_id, profile_id) et donnait l'impression que
@@ -320,14 +340,14 @@ export default function FreeBets({ groupId, groupName, onBonusUsed, onVoteOrCrea
     if (!user || myConfirmations[betId]) return
     // garde-fou : un clic par erreur distribuait les points tout de suite,
     // parfois avant même la fin du match
-    if (!window.confirm(`Confirmer le résultat FINAL : « ${side.toUpperCase()} » ?\n\nLe match doit être terminé. Les points sont distribués tout de suite et on ne peut plus revenir en arrière.`)) return
+    if (!window.confirm(`Confirmer le résultat FINAL : « ${label.toUpperCase()} » ?\n\nLe match doit être terminé. Les points sont distribués tout de suite et on ne peut plus revenir en arrière.`)) return
     setError(null)
     setInfo(null)
     // un même pari publié dans plusieurs groupes : la confirmation vaut pour
     // tous les groupes où je peux le valider, et le résultat tombe tout de suite
     const { data: n, error: err } = await supabase.rpc('confirm_free_bet_result', { p_bet_id: betId, p_side: side })
     if (err) setError(err.message)
-    else if (typeof n === 'number' && n > 1) setInfo(`Résultat « ${side} » appliqué dans tes ${n} groupes où ce pari a été publié.`)
+    else if (typeof n === 'number' && n > 1) setInfo(`Résultat « ${label} » appliqué dans tes ${n} groupes où ce pari a été publié.`)
     await load()
   }
 
@@ -368,11 +388,13 @@ export default function FreeBets({ groupId, groupName, onBonusUsed, onVoteOrCrea
   const lockedBets = bets.filter((b) => !pendingStatuses.includes(b.status))
 
   const renderBet = (b: Bet, locked: boolean) => {
-    const counts = voteCounts[b.id] ?? { oui: 0, non: 0 }
+    const counts = voteCounts[b.id] ?? {}
+    const sides = sidesOf(b)
+    const lbl = (sd: string) => sideLabel(b, sd)
     // on peut voter — et changer d'avis — tant que le pari est ouvert et que
     // l'échéance n'est pas passée, plus seulement au tout premier vote
     const canVote = b.status === 'open' && new Date() < new Date(b.deadline)
-    const liveOdds = computeLiveOdds(counts.oui, counts.non)
+    const liveOdds = computeLiveOdds(sides, counts)
     const reveal = reveals[b.id]
     const status = STATUS_META[b.status] ?? { label: b.status, className: 'bet-status-open' }
     const voterList = voters[b.id] ?? []
@@ -396,8 +418,8 @@ export default function FreeBets({ groupId, groupName, onBonusUsed, onVoteOrCrea
         <div className="bet-votes-box">
           <span className="bet-votes-box-icon">👥</span>
           <span className="bet-votes-box-label">Votes actuels</span>
-          <strong className="bet-votes-box-count">{counts.oui} oui / {counts.non} non</strong>
-          {myVotes[b.id] && <span className="bet-votes-box-mine">(toi : {myVotes[b.id]})</span>}
+          <strong className="bet-votes-box-count">{sides.map((sd) => `${counts[sd] ?? 0} ${lbl(sd)}`).join(' / ')}</strong>
+          {myVotes[b.id] && <span className="bet-votes-box-mine">(toi : {lbl(myVotes[b.id])})</span>}
         </div>
 
         {!locked && (
@@ -427,8 +449,8 @@ export default function FreeBets({ groupId, groupName, onBonusUsed, onVoteOrCrea
 
         {canVote && (
           <div className="bet-vote-block">
-            <div className="bet-vote-options">
-              {(['oui', 'non'] as const).map((side) => {
+            <div className={'bet-vote-options' + (sides.length === 3 ? ' bet-vote-options-3' : '')}>
+              {sides.map((side) => {
                 const pts = liveOdds ? liveOdds[side] : null
                 const active = myVotes[b.id] === side
                 return (
@@ -439,7 +461,7 @@ export default function FreeBets({ groupId, groupName, onBonusUsed, onVoteOrCrea
                     onClick={() => vote(b.id, side)}
                   >
                     {active && <span className="bet-vote-check">✓</span>}
-                    <span className="bet-vote-label">{side === 'oui' ? 'Oui' : 'Non'}</span>
+                    <span className="bet-vote-label">{lbl(side)}</span>
                     <span className="bet-vote-pts">
                       {pts !== null ? <>+<AnimatedPoints value={pts} /> pts</> : '—'}
                     </span>
@@ -466,18 +488,19 @@ export default function FreeBets({ groupId, groupName, onBonusUsed, onVoteOrCrea
             <div className="match-cancelled">En attente de la confirmation de l'auteur du pari ou du créateur du groupe</div>
           ) : myConfirmations[b.id] ? (
             <div className="match-cancelled">
-              Tu as confirmé : {myConfirmations[b.id]}
+              Tu as confirmé : {lbl(myConfirmations[b.id])}
               {b.validation_mode === 'majorite' &&
-                ` — en attente des autres membres (${confirmCounts[b.id]?.oui ?? 0} oui / ${confirmCounts[b.id]?.non ?? 0} non sur ${groupSize} membres)`}
+                ` — en attente des autres membres (${sides.map((sd) => `${confirmCounts[b.id]?.[sd] ?? 0} ${lbl(sd)}`).join(' / ')} sur ${groupSize} membres)`}
             </div>
           ) : (
             <div className="match-predict">
               <span>Confirmer le résultat :</span>
-              <button className="groups-action-btn groups-action-btn-secondary" onClick={() => confirmResult(b.id, 'oui')}>Oui</button>
-              <button className="groups-action-btn groups-action-btn-secondary" onClick={() => confirmResult(b.id, 'non')}>Non</button>
+              {sides.map((sd) => (
+                <button key={sd} className="groups-action-btn groups-action-btn-secondary" onClick={() => confirmResult(b.id, sd, lbl(sd))}>{lbl(sd)}</button>
+              ))}
               {b.validation_mode === 'majorite' && (
                 <span className="match-my-pred">
-                  ({confirmCounts[b.id]?.oui ?? 0} oui / {confirmCounts[b.id]?.non ?? 0} non confirmés)
+                  ({sides.map((sd) => `${confirmCounts[b.id]?.[sd] ?? 0} ${lbl(sd)}`).join(' / ')} confirmés)
                 </span>
               )}
             </div>
@@ -487,14 +510,15 @@ export default function FreeBets({ groupId, groupName, onBonusUsed, onVoteOrCrea
           isAdmin ? (
             <div className="match-predict">
               <span>Pari en litige — trancher :</span>
-              <button className="groups-action-btn groups-action-btn-secondary" onClick={() => resolveContested(b.id, 'oui')}>Oui</button>
-              <button className="groups-action-btn groups-action-btn-secondary" onClick={() => resolveContested(b.id, 'non')}>Non</button>
+              {sides.map((sd) => (
+                <button key={sd} className="groups-action-btn groups-action-btn-secondary" onClick={() => resolveContested(b.id, sd)}>{lbl(sd)}</button>
+              ))}
             </div>
           ) : (
             <div className="match-cancelled">Pari en litige — en attente de la décision d'un admin du groupe</div>
           )
         )}
-        {b.actual_result && <div className="match-result">Résultat : {b.actual_result}</div>}
+        {b.actual_result && <div className="match-result">Résultat : {lbl(b.actual_result)}</div>}
         {locked && (
           <>
             <button className="groups-action-btn groups-action-btn-secondary bet-reveal-btn" disabled={revealLoading === b.id} onClick={() => toggleReveal(b.id)}>
@@ -506,8 +530,8 @@ export default function FreeBets({ groupId, groupName, onBonusUsed, onVoteOrCrea
                   <li className="groups-empty">Personne n'a voté.</li>
                 ) : (
                   reveal.map((r) => (
-                    <li key={r.profile_id} className={"bet-reveal-row" + (r.side === 'oui' ? ' bet-reveal-oui' : ' bet-reveal-non')}>
-                      {r.pseudo} — {r.side}
+                    <li key={r.profile_id} className={"bet-reveal-row" + (b.actual_result ? (r.side === b.actual_result ? ' bet-reveal-oui' : ' bet-reveal-non') : r.side === 'oui' ? ' bet-reveal-oui' : r.side === 'non' ? ' bet-reveal-non' : '')}>
+                      {r.pseudo} — {lbl(r.side)}
                     </li>
                   ))
                 )}
@@ -537,6 +561,22 @@ export default function FreeBets({ groupId, groupName, onBonusUsed, onVoteOrCrea
         <form className="groups-form" onSubmit={createBet}>
           <input className="groups-input" placeholder="Ex: Mbappé marque ce week-end" value={text} onChange={(e) => setText(e.target.value)} required />
           <input className="groups-input" type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} required />
+          <div className="bet-type-picker">
+            <span className="bet-groups-picker-label">Choix possibles :</span>
+            <div className="bet-type-options">
+              <button type="button" className={'bet-type-btn' + (newType === 'oui_non' ? ' on' : '')} onClick={() => setNewType('oui_non')}>2 choix<small>Oui / Non</small></button>
+              <button type="button" className={'bet-type-btn' + (newType === '1n2' ? ' on' : '')} onClick={() => setNewType('1n2')}>3 choix<small>Domicile / Nul / Extérieur</small></button>
+            </div>
+            {newType === '1n2' && (
+              <div className="bet-type-labels">
+                {(['dom', 'nul', 'ext'] as const).map((sd) => (
+                  <input key={sd} className="groups-input" maxLength={30} value={newLabels[sd]}
+                    onChange={(e) => setNewLabels((l) => ({ ...l, [sd]: e.target.value }))} placeholder={DEFAULT_LABELS[sd]} />
+                ))}
+                <small className="bet-type-hint">Tu peux renommer les choix, ex. « PSG », « Nul », « OM ».</small>
+              </div>
+            )}
+          </div>
           {myGroups.length > 1 && (
             <div className="bet-groups-picker">
               <span className="bet-groups-picker-label">Publier ce pari dans :</span>

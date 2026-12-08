@@ -4136,3 +4136,20 @@ textarea,
 /* Événement Total de buts : total proposé d'après les pronos */
 .app-event-from-pronos { margin: 8px 0 0; font-size: 13px; line-height: 1.4; }
 .app-event-use-btn { margin-left: 4px; padding: 3px 8px; border-radius: 6px; border: 1.5px solid #D4A22C; background: transparent; color: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+
+/* Paris libres à 3 choix (Domicile / Nul / Extérieur) */
+.bet-vote-options-3 .bet-vote-btn { min-width: 0; padding: 10px 4px; }
+.bet-vote-options-3 .bet-vote-label { font-size: 13px; text-align: center; overflow-wrap: anywhere; }
+.bet-vote-btn-dom, .bet-vote-btn-nul, .bet-vote-btn-ext { border-color: rgba(212, 162, 44, 0.45); }
+.bet-vote-btn-dom.bet-vote-btn-active, .bet-vote-btn-nul.bet-vote-btn-active, .bet-vote-btn-ext.bet-vote-btn-active { background: #D4A22C; border-color: #D4A22C; }
+.bet-type-picker { display: flex; flex-direction: column; gap: 6px; }
+.bet-type-options { display: flex; gap: 8px; }
+.bet-type-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; border-radius: 10px;
+  border: 2px solid rgba(27, 27, 31, 0.15); background: #E8E0CC; color: #1B1B1F; font-weight: 700; font-size: 15px; cursor: pointer; }
+.bet-type-btn small { font-weight: 500; font-size: 11px; opacity: .75; }
+.bet-type-btn.on { border-color: #D4A22C; background: #D4A22C; }
+.bet-type-labels { display: flex; flex-direction: column; gap: 6px; }
+.bet-type-hint { font-size: 12px; opacity: .75; }
+.bet-vote-btn-dom.bet-vote-btn-active .bet-vote-label, .bet-vote-btn-dom.bet-vote-btn-active .bet-vote-pts,
+.bet-vote-btn-nul.bet-vote-btn-active .bet-vote-label, .bet-vote-btn-nul.bet-vote-btn-active .bet-vote-pts,
+.bet-vote-btn-ext.bet-vote-btn-active .bet-vote-label, .bet-vote-btn-ext.bet-vote-btn-active .bet-vote-pts { color: #1B1B1F; }
